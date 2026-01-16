@@ -90,13 +90,28 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
           end
         end
       end
+
+      # Create empty .pi files to satisfy presym dependency tracking
+      # These external objects don't need presym scanning
+      Dir.glob("#{libonig_objs_dir}/*#{objext}").each do |obj|
+        pi_file = obj.sub(/#{Regexp.escape(objext)}$/, build.exts.presym_preprocessed)
+        FileUtils.touch(pi_file) unless File.exist?(pi_file)
+      end
+
       file libmruby_a => Dir.glob("#{libonig_objs_dir}/*#{objext}")
     end
 
     if File.exist? oniguruma_lib
       objs = Dir.glob("#{libonig_objs_dir}/*#{objext}")
       file libmruby_a => objs
-      objs.each{|obj| file obj => oniguruma_lib }
+      objs.each do |obj|
+        file obj => oniguruma_lib
+        # Create empty .pi file for presym tracking
+        pi_file = obj.sub(/#{Regexp.escape(objext)}$/, build.exts.presym_preprocessed)
+        file pi_file => oniguruma_lib do
+          FileUtils.touch(pi_file) unless File.exist?(pi_file)
+        end
+      end
     end
 
     cc.include_paths << oniguruma_dir
